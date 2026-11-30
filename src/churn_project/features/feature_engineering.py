@@ -1,5 +1,5 @@
 import pandas as pd
-from features.mapping_logic import map_binary_series
+from src.churn_project.features.encoding import map_binary_series
 
 def build_features(df:pd.DataFrame, target_col="Churn") -> pd.DataFrame:
 
@@ -8,15 +8,15 @@ def build_features(df:pd.DataFrame, target_col="Churn") -> pd.DataFrame:
     print(f"Starting features engineering on {df.shape[1]} columns ... ")
 
     # Finding Object columns and numerical columns
-    obj_cols = [c for c in df.select_dtype(include=["object"]).columns if c!=target_col]
+    obj_cols = [c for c in df.select_dtypes(include=["object"]).columns if c!=target_col]
     numeric_cols = df.select_dtypes(include=["int64","float64"]).columns.tolist()
     bool_cols = df.select_dtypes(include=["bool"]).columns.tolist()
 
     print(f"{len(obj_cols)} object columns | {len(numeric_cols)} numerical columns | {len(bool_cols)} boolean columns")
 
     # Splitting object columns according to the cardinality
-    binary_cols = [c for c in obj_cols if df[c].dropna().unique() == 2]
-    multi_cols = [c for c in obj_cols if df[c].dropna().unique() > 2]
+    binary_cols = [c for c in obj_cols if df[c].nunique() == 2]
+    multi_cols = [c for c in obj_cols if df[c].nunique() > 2]
 
     print(f"Found {len(binary_cols)} binary-category columns AND {len(multi_cols)} multi-category columns ... ")
 
@@ -44,10 +44,10 @@ def build_features(df:pd.DataFrame, target_col="Churn") -> pd.DataFrame:
         print(f"Created {new_features} new features from {len(multi_cols)} multi-category columns")
 
     for c in binary_cols:
-        if pd.api.types.is_integer_dtype(df[0]):
+        if pd.api.types.is_integer_dtype(df[c]):
             df[c] = df[c].fillna(0).astype(int)
 
-    print(f"Features engineering completed with {len(df.shape[1])} columns")
+    print(f"Features engineering completed with {df.shape[1]} columns")
     return df
          
 
