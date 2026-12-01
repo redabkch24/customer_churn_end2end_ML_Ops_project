@@ -1,7 +1,7 @@
 import optuna
 import pandas as pd
 from xgboost import XGBClassifier
-from sklearn.model_selection import cross_val_score
+from sklearn.model_selection import cross_val_score, StratifiedKFold
 
 def tune_model(X:pd.DataFrame, y:pd.Series):
 
@@ -23,15 +23,17 @@ def tune_model(X:pd.DataFrame, y:pd.Series):
         }
     
         model = XGBClassifier(**params)
-        scores = cross_val_score(model, X, y, cv=5, scoring="recall")
+        cv = StratifiedKFold(n_splits=3,shuffle=True,random_state=42)
+        scores = cross_val_score(model, X, y, cv=cv, scoring="recall")
 
         return scores.mean()
 
     study = optuna.create_study(direction="maximize")
-    study.optimize(objective, n_trials=20)
+    n_trials = 20
+    study.optimize(objective, n_trials=n_trials)
 
     print(f"Best params: {study.best_params}")
 
-    return study.best_params
+    return study.best_params, study.best_value, n_trials
 
 

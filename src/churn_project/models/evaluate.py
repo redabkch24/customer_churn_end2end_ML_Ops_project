@@ -1,9 +1,16 @@
-from sklearn.metrics import confusion_matrix, classification_report
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, confusion_matrix, classification_report
 
-def evaluate(model, X_test, y_test):
+def evaluate(model, X_test, y_test, threshold):
 
-    preds = model.predict(X_test)
+    probas = model.predict_proba(X_test)[:,1]
+    
+    preds = (probas >= threshold).astype(int)
 
-    print("Classification report:\n", classification_report(y_test, preds))
-    print("Confusion Matrix:\n", confusion_matrix(y_test, preds))
-
+    return {
+        "accuracy": accuracy_score(y_test, preds),
+        "precision":precision_score(y_test, preds),
+        "recall": recall_score(y_test, preds),
+        "f1": f1_score(y_test, preds),
+        "roc_auc": roc_auc_score(y_test, probas),
+        "CM": confusion_matrix(y_test, preds)
+    }
