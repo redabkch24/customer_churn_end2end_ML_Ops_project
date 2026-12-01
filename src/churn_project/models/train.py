@@ -1,6 +1,4 @@
 from xgboost import XGBClassifier
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import recall_score, accuracy_score
 import pandas as pd
 
 def train_model(X_train:pd.DataFrame, y_train:pd.Series, params=None):
