@@ -23,13 +23,13 @@ def tune_model(X:pd.DataFrame, y:pd.Series):
         }
     
         model = XGBClassifier(**params)
-        cv = StratifiedKFold(n_splits=3,shuffle=True,random_state=42)
+        cv = StratifiedKFold(n_splits=5,shuffle=True,random_state=42)
         scores = cross_val_score(model, X, y, cv=cv, scoring="recall")
 
         return scores.mean()
 
     study = optuna.create_study(direction="maximize")
-    n_trials = 20
+    n_trials = 30
     study.optimize(objective, n_trials=n_trials)
 
     print(f"Best params: {study.best_params}")
