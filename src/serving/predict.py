@@ -1,17 +1,15 @@
-import glob
 from pathlib import Path
 
 import mlflow
 import mlflow.xgboost
 import pandas as pd
 import yaml
+import glob
 
 from src.churn_project.data.preprocess_data import preprocess_data
+import src.churn_project.config as config
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-MLRUNS_DIR = PROJECT_ROOT / "mlruns"
-TRACKING_URI = MLRUNS_DIR.as_uri()
+TRACKING_URI = config.MLRUNS_DIR.as_uri()
 
 
 def _load_latest_model_artifacts():
@@ -19,7 +17,7 @@ def _load_latest_model_artifacts():
     candidates = []
 
     # MLflow 3 stores logged models separately from each run's artifacts.
-    for model_file in MLRUNS_DIR.glob("*/models/*/artifacts/MLmodel"):
+    for model_file in config.MLRUNS_DIR.glob("*/models/*/artifacts/MLmodel"):
         with model_file.open(encoding="utf-8") as file:
             model_metadata = yaml.safe_load(file)
 
@@ -29,7 +27,7 @@ def _load_latest_model_artifacts():
             continue
 
         feature_file = (
-            MLRUNS_DIR
+            config.MLRUNS_DIR
             / model_file.parts[-5]  # experiment ID directory
             / run_id
             / "artifacts"

@@ -5,6 +5,7 @@ from pathlib import Path
 import time
 import argparse
 
+import src.churn_project.config as config
 from src.churn_project.data.load_data import load_data
 from src.churn_project.data.validate_data import validate_data
 from src.churn_project.data.preprocess_data import preprocess_data
@@ -16,10 +17,7 @@ from src.churn_project.models.evaluate import evaluate
 
 def main(args):
 
-    PROJECT_ROOT = Path(__file__).resolve().parents[2]
-    MLFLOW_DB = PROJECT_ROOT / "mlflow.db"
-
-    mlflow.set_tracking_uri(f"sqlite:///{MLFLOW_DB.as_posix()}")
+    mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
     mlflow.set_experiment("Customer Churn")
 
     with mlflow.start_run():
@@ -52,7 +50,7 @@ def main(args):
         # Preprocessing data
         print("🧹 Preprocessing data ... ")
         df_processed = preprocess_data(df,target)
-        processed_path = os.path.join(PROJECT_ROOT, "data", "processed", "churn_data_processed.csv")
+        processed_path = os.path.join(config.PROJECT_ROOT, "data", "processed", "churn_data_processed.csv")
         os.makedirs(os.path.dirname(processed_path), exist_ok=True)
         df_processed.to_csv(processed_path, index=False)
 
