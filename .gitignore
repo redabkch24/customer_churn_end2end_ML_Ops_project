@@ -1,7 +1,6 @@
 __pycache__/
 *.py[cod]
 EDA.ipynb
-mlruns/
 artifacts/
 data/raw/
 data/processed/
