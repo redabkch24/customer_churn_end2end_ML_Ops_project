@@ -1,6 +1,5 @@
 __pycache__/
 *.py[cod]
-EDA.ipynb
 data/raw/
 data/processed/
 mlflow.db
