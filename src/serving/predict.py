@@ -1,34 +1,28 @@
-from pathlib import Path
-
-import mlflow
+﻿import mlflow
 import mlflow.xgboost
 import pandas as pd
 import yaml
-import glob
 
 from src.churn_project.data.preprocess_data import preprocess_data
 import src.churn_project.config as config
 
-TRACKING_URI = config.MLRUNS_DIR.as_uri()
-
 
 def _load_latest_model_artifacts():
-    """Find and load the newest logged model with its run's feature list."""
+    """Load the newest logged MLflow model and its run's feature list."""
     candidates = []
 
-    # MLflow 3 stores logged models separately from each run's artifacts.
     for model_file in config.MLRUNS_DIR.glob("*/models/*/artifacts/MLmodel"):
         with model_file.open(encoding="utf-8") as file:
-            model_metadata = yaml.safe_load(file)
+            model_metadata = yaml.safe_load(file) or {}
 
         run_id = model_metadata.get("run_id")
-        model_id = model_metadata.get("model_id")
-        if not run_id or not model_id:
+        if not run_id:
             continue
 
+        experiment_id = model_file.parents[3].name
         feature_file = (
             config.MLRUNS_DIR
-            / model_file.parts[-5]  # experiment ID directory
+            / experiment_id
             / run_id
             / "artifacts"
             / "feature_columns.txt"
@@ -37,7 +31,7 @@ def _load_latest_model_artifacts():
             continue
 
         created_at = model_metadata.get("utc_time_created", "")
-        candidates.append((created_at, model_id, feature_file))
+        candidates.append((created_at, model_file, feature_file))
 
     if not candidates:
         raise RuntimeError(
@@ -45,10 +39,11 @@ def _load_latest_model_artifacts():
             "feature_columns.txt. Check that the training run logged both."
         )
 
-    _, model_id, feature_file = max(candidates, key=lambda item: item[0])
-
-    # MLflow 3 model ID URI, matching the layout found in your mlruns folder.
-    model = mlflow.xgboost.load_model(str(model_file.parent))
+    _, selected_model_file, feature_file = max(
+        candidates,
+        key=lambda item: item[0],
+    )
+    model = mlflow.xgboost.load_model(str(selected_model_file.parent))
 
     with feature_file.open(encoding="utf-8") as file:
         feature_columns = [line.strip() for line in file if line.strip()]
@@ -63,21 +58,19 @@ def _preprocess_raw_customer(customer: dict) -> pd.DataFrame:
     row = pd.DataFrame([customer])
     row.columns = row.columns.str.strip()
 
-    # Your existing preprocess_data() drops customerID unconditionally.
     if "customerID" not in row.columns:
         row["customerID"] = "inference_customer"
 
-    return preprocess_data(row, target_col="Churn")
+    return preprocess_data(row, target_col=config.TARGET_COLUMN)
 
 
 def _encode_customer(
     customer_df: pd.DataFrame,
     feature_columns: list[str],
 ) -> pd.DataFrame:
-    row = customer_df.drop(columns=["Churn"], errors="ignore")
+    row = customer_df.drop(columns=[config.TARGET_COLUMN], errors="ignore")
     encoded = pd.DataFrame(index=row.index)
 
-    # These mappings match the current training encoder for Telco fields.
     binary_maps = {
         "gender": {"Female": 0, "Male": 1},
         "Partner": {"No": 0, "Yes": 1},
@@ -93,11 +86,9 @@ def _encode_customer(
                 raise ValueError(f"Unexpected value for {column}: {value!r}")
             encoded[column] = [mapping[value]]
 
-    # Keep processed numeric columns.
     for column in row.select_dtypes(include="number").columns:
         encoded[column] = row[column].to_numpy()
 
-    # Generate dummy values using the exact feature names saved at training.
     categorical_columns = [
         "MultipleLines",
         "InternetService",
@@ -123,11 +114,13 @@ def _encode_customer(
                 category = feature_name[len(prefix):]
                 encoded[feature_name] = [int(value == category)]
 
-    # Ensure exact model feature names and ordering.
     return encoded.reindex(columns=feature_columns, fill_value=0)
 
 
-def predict(customer: dict, threshold: float = 0.5) -> dict:
+def predict(
+    customer: dict,
+    threshold: float = config.DEFAULT_THRESHOLD,
+) -> dict:
     """Predict churn for one raw customer record."""
     if not 0 < threshold < 1:
         raise ValueError("threshold must be between 0 and 1.")
@@ -170,4 +163,4 @@ if __name__ == "__main__":
         "TotalCharges": 85.0,
     }
 
-    print(predict(example_customer, threshold=0.5))
+    print(predict(example_customer))

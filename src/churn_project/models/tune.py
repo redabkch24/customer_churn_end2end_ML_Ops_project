@@ -1,10 +1,16 @@
-import optuna
+﻿import optuna
 import pandas as pd
 from xgboost import XGBClassifier
 from sklearn.model_selection import cross_val_score, StratifiedKFold
 
-def tune_model(X:pd.DataFrame, y:pd.Series):
+import src.churn_project.config as config
 
+
+def tune_model(
+    X: pd.DataFrame,
+    y: pd.Series,
+    n_trials: int = config.OPTUNA_TRIALS,
+):
     def objective(trial):
         params = {
             "n_estimators": trial.suggest_int("n_estimators", 300, 800),
@@ -16,24 +22,24 @@ def tune_model(X:pd.DataFrame, y:pd.Series):
             "gamma": trial.suggest_float("gamma", 0, 5),
             "reg_alpha": trial.suggest_float("reg_alpha", 0, 5),
             "reg_lambda": trial.suggest_float("reg_lambda", 0, 5),
-            "random_state": 42,
+            "random_state": config.RANDOM_STATE,
             "n_jobs": -1,
             "scale_pos_weight": (y == 0).sum() / (y == 1).sum(),
-            "eval_metric": "logloss"
+            "eval_metric": "logloss",
         }
-    
-        model = XGBClassifier(**params)
-        cv = StratifiedKFold(n_splits=5,shuffle=True,random_state=42)
-        scores = cross_val_score(model, X, y, cv=cv, scoring="recall")
 
+        model = XGBClassifier(**params)
+        cv = StratifiedKFold(
+            n_splits=config.CV_FOLDS,
+            shuffle=True,
+            random_state=config.RANDOM_STATE,
+        )
+        scores = cross_val_score(model, X, y, cv=cv, scoring="recall")
         return scores.mean()
 
-    study = optuna.create_study(direction="maximize")
-    n_trials = 30
+    sampler = optuna.samplers.TPESampler(seed=config.RANDOM_STATE)
+    study = optuna.create_study(direction="maximize", sampler=sampler)
     study.optimize(objective, n_trials=n_trials)
 
     print(f"Best params: {study.best_params}")
-
     return study.best_params, study.best_value, n_trials
-
-

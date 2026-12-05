@@ -1,4 +1,5 @@
-from src.serving.predict import predict
+﻿from src.serving.predict import predict
+import src.churn_project.config as config
 
 
 def predict_from_form(
@@ -45,14 +46,11 @@ def predict_from_form(
         "TotalCharges": float(total_charges),
     }
 
-    result = predict(customer, threshold=0.5)
-
+    result = predict(customer, threshold=config.DEFAULT_THRESHOLD)
     probability = result["churn_probability"] * 100
     is_churn = result["prediction"] == 1
-
     color = "#dc2626" if is_churn else "#059669"
     status = result["label"]
-
     explanation = (
         "This customer is above the selected churn threshold."
         if is_churn
@@ -64,18 +62,15 @@ def predict_from_form(
       <div class="result-eyebrow">PREDICTION RESULT</div>
       <div class="result-status" style="color: {color};">{status}</div>
       <div class="result-description">{explanation}</div>
-
       <div class="probability-row">
         <span>Churn probability</span>
         <strong>{probability:.1f}%</strong>
       </div>
-
       <div class="probability-track">
         <div class="probability-fill"
              style="width: {probability:.1f}%; background: {color};">
         </div>
       </div>
-
       <div class="result-footer">
         Decision threshold: {result["threshold"]:.0%}
       </div>
