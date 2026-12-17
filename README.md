@@ -178,8 +178,3 @@ Possible next improvements:
 3. Add a batch monitoring report for input quality and prediction rates; live accuracy requires later customer outcomes.
 4. Document the evaluation results from the latest MLflow run.
 5. If deploying, choose a hosting service and add deployment separately from image publishing.
-
-## License
-
-No license file is currently included. Add a LICENSE file if you want to specify how others may use or distribute this project.
-
