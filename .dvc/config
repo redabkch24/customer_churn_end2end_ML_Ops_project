@@ -1,0 +1,4 @@
+[core]
+    remote = myremote
+['remote "myremote"']
+    url = C:\Users\user\Desktop\DVC-STORAGE-REMOTE
