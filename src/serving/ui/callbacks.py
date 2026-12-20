@@ -1,5 +1,10 @@
 ﻿from src.serving.predict import predict
+import requests
+
 import src.churn_project.config as config
+
+
+API_URL = "http://localhost:8000/predict"
 
 
 def predict_from_form(
@@ -46,7 +51,13 @@ def predict_from_form(
         "TotalCharges": float(total_charges),
     }
 
-    result = predict(customer, threshold=config.DEFAULT_THRESHOLD)
+    response = requests.post(
+        API_URL,
+        json={"customer": customer, "threshold": config.DEFAULT_THRESHOLD},
+        timeout=30,
+    )
+    response.raise_for_status()
+    result = response.json()
     probability = result["churn_probability"] * 100
     is_churn = result["prediction"] == 1
     color = "#dc2626" if is_churn else "#059669"

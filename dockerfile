@@ -10,8 +10,9 @@ COPY requirements.txt .
 RUN pip install --upgrade pip && pip install --no-cache-dir -r requirements.txt
 
 COPY src/ ./src
+COPY monitoring/ ./monitoring
 COPY mlruns/ ./mlruns/
 
-EXPOSE 7860
+EXPOSE 8000
 
-CMD ["python","-m","src.serving.ui.app"]
+CMD ["python","-m","uvicorn", "src.serving.api:app", "--host", "0.0.0.0", "--port", "8000"]
