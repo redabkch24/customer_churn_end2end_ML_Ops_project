@@ -1,6 +1,6 @@
 ﻿# Telco Customer Churn: End-to-End MLOps
 
-An end-to-end machine learning project that predicts whether a telecom customer is likely to churn. It includes data validation and preparation, model tuning and evaluation, MLflow tracking, a Gradio prediction interface, Docker packaging, automated tests, and GitHub Actions workflows.
+An end-to-end machine learning project that predicts whether a telecom customer is likely to churn. It includes data validation and preparation, model tuning and evaluation, MLflow tracking, a FastAPI prediction service, Prometheus/Grafana monitoring, Docker packaging, automated tests, and GitHub Actions workflows.
 
 ## Project workflow
 
@@ -15,7 +15,7 @@ flowchart LR
     G --> H[Evaluate once on held-out test data]
     G --> I[Log model and metadata to MLflow]
     I --> J[Load latest model for prediction]
-    J --> K[Gradio UI]
+    J --> K[FastAPI prediction API]
     L[GitHub push or pull request] --> M[CI: tests and Docker build]
     M --> N[CD: publish image to GHCR after successful CI]
 ~~~
@@ -38,7 +38,11 @@ flowchart LR
 │   │   └── run_pipeline.py    # Full training pipeline entry point
 │   └── serving/
 │       ├── predict.py         # Loads newest compatible MLflow model and predicts
-│       └── ui/                # Gradio form, callback, and result card
+│       ├── api.py             # FastAPI prediction and metrics endpoints
+│       └── predict.py         # Model loading and prediction logic
+├── monitoring/
+│   ├── metrics.py             # Prometheus metric definitions
+│   └── prometheus/            # Prometheus scrape configuration
 ├── tests/                     # Unit tests for data preparation and splitting
 ├── .github/workflows/
 │   ├── ci.yaml                # Tests and Docker image build
@@ -53,7 +57,7 @@ flowchart LR
 - Docker Desktop with its Linux container engine, for local container builds
 - GitHub repository and GHCR package access, for the image publishing workflow
 
-The main pinned Python dependencies are Gradio, Great Expectations, MLflow, NumPy, Optuna, pandas, PyYAML, scikit-learn, and XGBoost. The exact versions are listed in requirements.txt. Pytest is installed separately for local tests and by the CI workflow.
+The main Python dependencies are FastAPI, Uvicorn, Prometheus Client, Great Expectations, MLflow, NumPy, Optuna, pandas, PyYAML, scikit-learn, and XGBoost. The exact versions are listed in requirements.txt. Pytest is installed separately for local tests and by the CI workflow.
 
 ## Dataset
 
@@ -136,13 +140,25 @@ python -m src.serving.predict
 
 The result includes the predicted class, label, churn probability, and threshold.
 
-## Launch the Gradio app
+## Run the FastAPI service
 
 ~~~powershell
-python -m src.serving.ui.app
+uvicorn src.serving.api:app --reload --port 8000
 ~~~
 
-Open http://localhost:7860. The form calls the same predict() function used by the command-line example. The app binds to 0.0.0.0 inside Docker so the published container port is reachable.
+Open http://localhost:8000/docs. The API exposes `/health`, `/predict`, and `/metrics`.
+
+## Prometheus and Grafana monitoring
+
+The API exposes Prometheus metrics at `http://localhost:8000/metrics`. The metrics include prediction requests, errors, prediction results, and latency.
+
+Start the local monitoring stack:
+
+~~~powershell
+docker compose up --build
+~~~
+
+Open FastAPI at http://localhost:8000/docs, Prometheus at http://localhost:9090, and Grafana at http://localhost:3000. Configure Grafana with the Prometheus URL `http://prometheus:9090`.
 
 ## Docker
 
@@ -150,14 +166,14 @@ The repository currently names the Dockerfile in lowercase as dockerfile. Build 
 
 ~~~powershell
 docker build -f dockerfile -t customer-churn-app:local .
-docker run --rm -p 7860:7860 customer-churn-app:local
+docker run --rm -p 8000:8000 customer-churn-app:local
 ~~~
 
-Open http://localhost:7860 and stop the container with Ctrl+C.
+Open http://localhost:8000/docs and stop the container with Ctrl+C.
 
-The image installs requirements.txt, copies src/ and mlruns/, and starts the Gradio UI. It serves the existing trained model; it does not run the training pipeline inside the container.
+The image installs requirements.txt, copies src/, monitoring/, and mlruns/, and starts the FastAPI service. It serves the existing trained model; it does not run the training pipeline inside the container.
 
-Linux is case-sensitive. The current GitHub workflows use docker build without -f, which expects a file named Dockerfile with an uppercase D. Either rename dockerfile to Dockerfile or change both workflow build commands to include -f dockerfile.
+The repository uses a lowercase `dockerfile`, so Docker commands and GitHub workflows use `-f dockerfile` explicitly.
 
 ## CI and continuous delivery
 
@@ -169,7 +185,7 @@ The workflows can be enabled or disabled from the repository's Actions tab. If d
 
 ## Current scope and next improvements
 
-This project currently demonstrates an offline training workflow and a local prediction UI. It does not yet include production cloud deployment, live model/data drift monitoring, or a test that loads the saved model and exercises end-to-end prediction.
+This project currently demonstrates an offline training workflow, a local FastAPI prediction service, and Prometheus/Grafana service monitoring. It does not yet include production cloud deployment, live model/data drift monitoring, or a test that loads the saved model and exercises end-to-end prediction.
 
 Possible next improvements:
 
