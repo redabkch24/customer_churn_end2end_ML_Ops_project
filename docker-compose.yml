@@ -1,8 +1,6 @@
 services:
   api:
-    build:
-      context: .
-      dockerfile: dockerfile
+    image: ghcr.io/redabkch24/customer_churn_end2end_ml_ops_project:latest
     ports:
       - "8000:8000"
   

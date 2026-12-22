@@ -1,7 +1,11 @@
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from time import perf_counter
 from fastapi.responses import Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse
 
 from src.serving.predict import predict
 from monitoring.metrics import (
@@ -14,11 +18,18 @@ from monitoring.metrics import (
 
 
 app = FastAPI(title="Customer Churn Prediction API", version="1.0.0")
+app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")
 
 
 class PredictionRequest(BaseModel):
     customer: dict
     threshold: float = 0.5
+
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    page = Path(__file__).parent / "templates" / "index.html"
+    return page.read_text(encoding="utf-8")
 
 
 @app.get("/health")
